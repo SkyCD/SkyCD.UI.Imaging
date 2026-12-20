@@ -19,7 +19,7 @@ SkyCD.UI.Imaging is what lets an [Avalonia](https://github.com/AvaloniaUI/Avalon
 ### From NuGet.org
 
 ```sh
-dotnet add package SkyCD.UI.Imaging --version 0.1.3
+dotnet add package SkyCD.UI.Imaging --version 0.2.0
 ```
 
 The package is published through NuGet.org Trusted Publishing.
