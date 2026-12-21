@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Avalonia.Media;
@@ -49,6 +50,42 @@ public static class ArtworkRenderer
             return SvgGeometryRenderer.TryCreate(root, useViewBoxSize: true, currentColor);
         }
         catch (XmlException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Decodes bitmap or UTF-8 SVG artwork. Returns null for missing or unreadable image data.</summary>
+    public static IImage? DecodeArtwork(byte[]? encodedImage)
+    {
+        if (encodedImage is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        if (BitmapLoader.TryLoadBytes(encodedImage) is { } bitmap)
+        {
+            return bitmap;
+        }
+
+        var svg = Encoding.UTF8.GetString(encodedImage).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+        if (!svg.StartsWith("<svg", StringComparison.OrdinalIgnoreCase) &&
+            !svg.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (XElement.Parse(svg).Name.LocalName != "svg")
+            {
+                return null;
+            }
+
+            return LoadSvg(svg);
+        }
+        catch (Exception exception) when (exception is XmlException or ArgumentException or FormatException or
+            InvalidOperationException or NotSupportedException)
         {
             return null;
         }
