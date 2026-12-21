@@ -58,21 +58,33 @@ public static class ArtworkRenderer
     /// <summary>Decodes bitmap or UTF-8 SVG artwork. Returns null for missing or unreadable image data.</summary>
     public static IImage? DecodeArtwork(byte[]? encodedImage)
     {
-        if (encodedImage is not { Length: > 0 })
+        return encodedImage is null ? null : DecodeArtwork((ReadOnlyMemory<byte>)encodedImage);
+    }
+
+    /// <summary>
+    /// Decodes raster or SVG artwork. An optional converter can normalize unsupported raster encodings
+    /// into a supported format. The requested width applies only to bitmaps.
+    /// </summary>
+    public static IImage? DecodeArtwork(ReadOnlyMemory<byte> encodedImage, int? pixelWidth = null,
+        Func<ReadOnlyMemory<byte>, byte[]?>? convertRaster = null)
+    {
+        if (encodedImage.IsEmpty)
         {
             return null;
         }
 
-        if (BitmapLoader.TryLoadBytes(encodedImage) is { } bitmap)
+        if (BitmapLoader.TryLoadBytes(encodedImage, pixelWidth) is { } bitmap)
         {
             return bitmap;
         }
 
-        var svg = Encoding.UTF8.GetString(encodedImage).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+        var svg = Encoding.UTF8.GetString(encodedImage.Span).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
         if (!svg.StartsWith("<svg", StringComparison.OrdinalIgnoreCase) &&
             !svg.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            return convertRaster?.Invoke(encodedImage) is { } converted
+                ? BitmapLoader.TryLoadBytes(converted, pixelWidth)
+                : null;
         }
 
         try
@@ -92,9 +104,26 @@ public static class ArtworkRenderer
     }
 
     /// <summary>Decodes a bitmap from a stream. The caller owns the bitmap and the stream.</summary>
-    public static Bitmap LoadBitmap(Stream stream)
+    public static Bitmap LoadBitmap(Stream stream) => LoadBitmap(stream, null);
+
+    /// <summary>Decodes encoded bitmap bytes, optionally at the requested width.</summary>
+    public static Bitmap LoadBitmap(ReadOnlyMemory<byte> data, int? pixelWidth = null)
     {
-        var bitmap = new Bitmap(stream);
+        using var stream = new MemoryStream(data.ToArray(), writable: false);
+        return LoadBitmap(stream, pixelWidth);
+    }
+
+    /// <summary>Decodes a bitmap, optionally at a specified width, preserving its aspect ratio.</summary>
+    public static Bitmap LoadBitmap(Stream stream, int? pixelWidth)
+    {
+        if (pixelWidth is { } width)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        }
+
+        var bitmap = pixelWidth is { } decodeWidth
+            ? Bitmap.DecodeToWidth(stream, decodeWidth)
+            : new Bitmap(stream);
         if (bitmap.PixelSize.Width > 0 && bitmap.PixelSize.Height > 0)
         {
             return bitmap;

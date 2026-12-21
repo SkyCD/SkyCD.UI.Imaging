@@ -84,6 +84,24 @@ object? bitmap = converter.Convert(encodedBytes, typeof(Bitmap), null, CultureIn
 - BitmapBytesConverter is one-way: ConvertBack throws NotSupportedException, Convert returns null for a value that is not a byte array, and the culture argument is not read.
 - Everything needs an Avalonia application using the Skia backend, and none of the methods are asynchronous or take a cancellation token.
 
+### Loading and sharing other image sources
+
+```csharp
+using Avalonia.Media;
+using SkyCD.Imaging;
+
+using var bitmap = BitmapLoader.TryLoadFile("picture.png");
+using var resource = BitmapLoader.LoadResource(new Uri("avares://MyApp/Assets/icon.png"));
+using var asyncBitmap = await BitmapLoader.LoadBytesAsync(encodedBytes, cancellationToken);
+IImage? artwork = ArtworkRenderer.DecodeArtwork(encodedBytes.AsMemory(), pixelWidth: 32);
+DrawingImage path = GeometryImageRenderer.Create("M0 0 L12 0 L12 12 Z", Brushes.Red);
+
+var cache = new WeakImageCache<byte[]>();
+IImage? sharedImage = cache.GetOrLoad(encodedBytes, bytes => ArtworkRenderer.DecodeArtwork(bytes));
+```
+
+The width applies to raster images and preserves aspect ratio. An optional raster conversion callback can supply encoded bitmap bytes for encodings the platform cannot decode. Cached images are shared and the cache uses reference identity without keeping source keys alive. The caller owns individually loaded bitmaps. `BitmapMemory.EstimateBgra32Bytes` estimates the uncompressed pixel storage for a 32-bit bitmap.
+
 ## Testing & Quality
 
 CI runs these steps in this order (.github/workflows/ci.yml, display name "Imaging package"):
