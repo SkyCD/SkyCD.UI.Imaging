@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
@@ -28,6 +29,13 @@ public static class ArtworkRenderer
     {
         using var reader = new StreamReader(stream, leaveOpen: true);
         return LoadSvg(reader.ReadToEnd());
+    }
+
+    /// <summary>Loads an encoded SVG document, including declarations and leading XML comments.</summary>
+    public static IImage LoadSvg(ReadOnlyMemory<byte> data)
+    {
+        using var stream = OpenRead(data);
+        return LoadSvg(stream);
     }
 
     /// <summary>Loads an SVG document, using flat geometry when it preserves the SVG's appearance.</summary>
@@ -109,7 +117,7 @@ public static class ArtworkRenderer
     /// <summary>Decodes encoded bitmap bytes, optionally at the requested width.</summary>
     public static Bitmap LoadBitmap(ReadOnlyMemory<byte> data, int? pixelWidth = null)
     {
-        using var stream = new MemoryStream(data.ToArray(), writable: false);
+        using var stream = OpenRead(data);
         return LoadBitmap(stream, pixelWidth);
     }
 
@@ -132,4 +140,9 @@ public static class ArtworkRenderer
         bitmap.Dispose();
         throw new InvalidDataException("The decoded bitmap has no pixels.");
     }
+    private static MemoryStream OpenRead(ReadOnlyMemory<byte> data) =>
+        MemoryMarshal.TryGetArray(data, out var segment) && segment.Array is { } array
+            ? new MemoryStream(array, segment.Offset, segment.Count, writable: false)
+            : new MemoryStream(data.ToArray(), writable: false);
+
 }

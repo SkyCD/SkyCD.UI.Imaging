@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -28,11 +29,26 @@ public sealed class SharedImageLoadingTests
             using var fromFile = BitmapLoader.TryLoadFile(path);
             Assert.NotNull(fromFile);
             Assert.Equal(bitmap.PixelSize, fromFile.PixelSize);
+            File.WriteAllBytes(path, [1, 2, 3]);
+            Assert.Null(BitmapLoader.TryLoadFile(path));
         }
         finally
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void LoadsExplicitSvgWithLeadingComment()
+    {
+        var data = Encoding.UTF8.GetBytes("""
+            <!-- generated artwork -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12">
+              <path d="M0 0h12v12z" fill="#334455"/>
+            </svg>
+            """);
+        var image = ArtworkRenderer.LoadSvg(data.AsMemory());
+        Assert.Equal(new Size(12, 12), image.Size);
     }
 
     [Fact]

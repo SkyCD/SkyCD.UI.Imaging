@@ -28,7 +28,7 @@ public static class BitmapLoader
             return ArtworkRenderer.LoadBitmap(stream);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-            ArgumentException or FormatException or NotSupportedException)
+            ArgumentException or FormatException or NotSupportedException or InvalidDataException)
         {
             return null;
         }
