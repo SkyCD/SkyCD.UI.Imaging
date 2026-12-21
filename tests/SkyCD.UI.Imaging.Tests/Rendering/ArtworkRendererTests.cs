@@ -107,6 +107,37 @@ public sealed class ArtworkRendererTests
         Assert.True(stream.CanRead);
     }
 
+    [Fact]
+    public void DecodesBitmapArtwork()
+    {
+        using var bitmap = Assert.IsType<Avalonia.Media.Imaging.Bitmap>(
+            ArtworkRenderer.DecodeArtwork(Convert.FromBase64String(TestImages.PngBase64)));
+        Assert.Equal(new PixelSize(1, 1), bitmap.PixelSize);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\uFEFF")]
+    [InlineData("<?xml version=\"1.0\"?>")]
+    public void DecodesSvgArtwork(string prefix)
+    {
+        var image = ArtworkRenderer.DecodeArtwork(Encoding.UTF8.GetBytes(prefix +
+            Document("""<circle fill="#123456" cx="18" cy="18" r="9"/>""")));
+        Assert.IsType<DrawingImage>(image);
+        Assert.Equal(new Size(36, 40), image.Size);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not artwork")]
+    [InlineData("<svg")]
+    [InlineData("<?xml version=\"1.0\"?><root/>")]
+    public void InvalidArtworkReturnsNull(string input)
+    {
+        Assert.Null(ArtworkRenderer.DecodeArtwork(input is null ? null : Encoding.UTF8.GetBytes(input)));
+    }
+
     private static string Document(string body) =>
         $"""<svg xmlns="http://www.w3.org/2000/svg" width="36" height="40" viewBox="0 0 36 40">{body}</svg>""";
 
