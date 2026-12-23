@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using BitMiracle.LibTiff.Classic;
 using SkyCD.Imaging.Tests.Fixtures;
 using Xunit;
 
@@ -58,6 +59,54 @@ public sealed class SharedImageLoadingTests
         using var image = Assert.IsType<Bitmap>(ArtworkRenderer.DecodeArtwork(source, 1,
             data => data.Span.SequenceEqual(source) ? Png : null));
         Assert.Equal(new PixelSize(1, 1), image.PixelSize);
+    }
+
+    [Fact]
+    public void DecodesTiffArtworkWithoutSuppliedConverter()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            using (var tiff = Tiff.Open(path, "w"))
+            {
+                tiff.SetField(TiffTag.IMAGEWIDTH, 2);
+                tiff.SetField(TiffTag.IMAGELENGTH, 1);
+                tiff.SetField(TiffTag.BITSPERSAMPLE, 8);
+                tiff.SetField(TiffTag.SAMPLESPERPIXEL, 3);
+                tiff.SetField(TiffTag.PHOTOMETRIC, Photometric.RGB);
+                tiff.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG);
+                tiff.SetField(TiffTag.ORIENTATION, Orientation.TOPLEFT);
+                tiff.SetField(TiffTag.ROWSPERSTRIP, 1);
+                Assert.True(tiff.WriteScanline([255, 0, 0, 0, 255, 0], 0));
+            }
+
+            using var image = Assert.IsType<Bitmap>(ArtworkRenderer.DecodeArtwork(File.ReadAllBytes(path), pixelWidth: 16));
+            Assert.Equal(new PixelSize(16, 8), image.PixelSize);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void RasterizesSvgToRequestedBitmapDimensions()
+    {
+        var data = Encoding.UTF8.GetBytes("""
+            <!-- generated artwork -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="6" viewBox="0 0 12 6">
+              <path d="M0 0h12v6z" fill="#334455"/>
+            </svg>
+            """);
+        using var stream = new MemoryStream(data);
+        using var image = ArtworkRenderer.RasterizeSvg(stream, 32, 24);
+        Assert.NotNull(image);
+        Assert.Equal(new PixelSize(32, 24), image.PixelSize);
+        Assert.True(stream.CanRead);
+        using var fromBytes = ArtworkRenderer.RasterizeSvg(data.AsMemory(), 16, 16);
+        Assert.NotNull(fromBytes);
+        Assert.Equal(new PixelSize(16, 16), fromBytes.PixelSize);
+        Assert.IsType<DrawingImage>(ArtworkRenderer.DecodeArtwork(data));
     }
 
     [Fact]
