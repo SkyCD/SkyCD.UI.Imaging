@@ -113,6 +113,8 @@ IImage? icon = bySource.GetOrLoad(encodedBytes, 32, (bytes, width) =>
     ArtworkRenderer.DecodeArtwork(bytes, pixelWidth: width));
 ```
 
+Use `BoundedAsyncImageCache<TKey>` when loading thumbnails or previews asynchronously. It coalesces requests, measures decoded bitmaps, and evicts least-recently-used images to stay within entry and memory budgets.
+
 ## Testing & Quality
 
 CI runs these steps in this order (.github/workflows/ci.yml, display name "Imaging package"):
