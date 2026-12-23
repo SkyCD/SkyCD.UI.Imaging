@@ -103,6 +103,16 @@ IImage? sharedImage = cache.GetOrLoad(encodedBytes, bytes => ArtworkRenderer.Dec
 
 The width applies to raster images and preserves aspect ratio. DecodeArtwork handles TIFF using SkyCD.Media.Imaging and accepts an optional conversion callback for additional encodings. RasterizeSvg creates a bitmap at the specified dimensions with centered, aspect-ratio-preserving artwork. Cached images are shared and the cache uses reference identity without keeping source keys alive. The caller owns individually loaded bitmaps. `BitmapMemory.EstimateBgra32Bytes` estimates the uncompressed pixel storage for a 32-bit bitmap.
 
+
+For shared artwork whose identity is a value or a combination of values, use `ImageCache<TKey>`. It supports a custom equality comparer, caches missing images, and can be cleared when associations change. Use `WeakImageCache<TKey, TParameters>` when artwork belongs to a source object that must remain collectible, for example encoded image bytes with a requested size or theme color.
+
+```csharp
+var bySize = new ImageCache<(string Name, int Size)>();
+var bySource = new WeakImageCache<byte[], int>();
+IImage? icon = bySource.GetOrLoad(encodedBytes, 32, (bytes, width) =>
+    ArtworkRenderer.DecodeArtwork(bytes, pixelWidth: width));
+```
+
 ## Testing & Quality
 
 CI runs these steps in this order (.github/workflows/ci.yml, display name "Imaging package"):
