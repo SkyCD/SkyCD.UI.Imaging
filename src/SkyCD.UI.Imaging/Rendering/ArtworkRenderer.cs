@@ -9,6 +9,9 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Svg.Skia;
 using SkyCD.Imaging.Rendering;
+using SkyCD.Media.Imaging.Conversion;
+using SkyCD.Media.Imaging.Rendering;
+using ImageConvert = SkyCD.Media.Imaging.Conversion.Convert;
 
 namespace SkyCD.Imaging;
 
@@ -46,6 +49,17 @@ public static class ArtworkRenderer
             ?? new SvgImage { Source = SvgSource.LoadFromSvg(svg) };
     }
 
+    /// <summary>Rasterizes encoded SVG artwork to a bitmap of the requested dimensions, preserving aspect ratio.</summary>
+    public static Bitmap? RasterizeSvg(ReadOnlyMemory<byte> data, int width, int height)
+    {
+        using var stream = OpenRead(data);
+        return RasterizeSvg(stream, width, height);
+    }
+
+    /// <summary>Rasterizes SVG artwork to a bitmap. The caller owns the stream and returned bitmap.</summary>
+    public static Bitmap? RasterizeSvg(Stream stream, int width, int height) =>
+        BitmapLoader.TryLoadBytes(SvgRasterizer.Render(stream, width, height, ImageFormat.Png));
+
     /// <summary>
     /// Renders solid SVG shapes in viewBox coordinates and substitutes the supplied currentColor.
     /// Returns null for invalid or unsupported artwork. The caller owns the stream.
@@ -70,8 +84,8 @@ public static class ArtworkRenderer
     }
 
     /// <summary>
-    /// Decodes raster or SVG artwork. An optional converter can normalize unsupported raster encodings
-    /// into a supported format. The requested width applies only to bitmaps.
+    /// Decodes raster (including TIFF) or SVG artwork. An optional converter can normalize additional
+    /// raster encodings into a supported format. The requested width applies only to bitmaps.
     /// </summary>
     public static IImage? DecodeArtwork(ReadOnlyMemory<byte> encodedImage, int? pixelWidth = null,
         Func<ReadOnlyMemory<byte>, byte[]?>? convertRaster = null)
@@ -88,11 +102,12 @@ public static class ArtworkRenderer
 
         var svg = Encoding.UTF8.GetString(encodedImage.Span).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
         if (!svg.StartsWith("<svg", StringComparison.OrdinalIgnoreCase) &&
-            !svg.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase))
+            !svg.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase) &&
+            !svg.StartsWith("<!--", StringComparison.Ordinal))
         {
-            return convertRaster?.Invoke(encodedImage) is { } converted
-                ? BitmapLoader.TryLoadBytes(converted, pixelWidth)
-                : null;
+            var converted = convertRaster?.Invoke(encodedImage)
+                ?? ImageConvert.TryConvert(encodedImage, ImageFormat.Tiff, ImageFormat.Png);
+            return BitmapLoader.TryLoadBytes(converted, pixelWidth);
         }
 
         try

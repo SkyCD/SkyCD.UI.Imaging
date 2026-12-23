@@ -94,13 +94,14 @@ using var bitmap = BitmapLoader.TryLoadFile("picture.png");
 using var resource = BitmapLoader.LoadResource(new Uri("avares://MyApp/Assets/icon.png"));
 using var asyncBitmap = await BitmapLoader.LoadBytesAsync(encodedBytes, cancellationToken);
 IImage? artwork = ArtworkRenderer.DecodeArtwork(encodedBytes.AsMemory(), pixelWidth: 32);
+using var rasterized = ArtworkRenderer.RasterizeSvg(svgBytes, width: 32, height: 32);
 DrawingImage path = GeometryImageRenderer.Create("M0 0 L12 0 L12 12 Z", Brushes.Red);
 
 var cache = new WeakImageCache<byte[]>();
 IImage? sharedImage = cache.GetOrLoad(encodedBytes, bytes => ArtworkRenderer.DecodeArtwork(bytes));
 ```
 
-The width applies to raster images and preserves aspect ratio. An optional raster conversion callback can supply encoded bitmap bytes for encodings the platform cannot decode. Cached images are shared and the cache uses reference identity without keeping source keys alive. The caller owns individually loaded bitmaps. `BitmapMemory.EstimateBgra32Bytes` estimates the uncompressed pixel storage for a 32-bit bitmap.
+The width applies to raster images and preserves aspect ratio. DecodeArtwork handles TIFF using SkyCD.Media.Imaging and accepts an optional conversion callback for additional encodings. RasterizeSvg creates a bitmap at the specified dimensions with centered, aspect-ratio-preserving artwork. Cached images are shared and the cache uses reference identity without keeping source keys alive. The caller owns individually loaded bitmaps. `BitmapMemory.EstimateBgra32Bytes` estimates the uncompressed pixel storage for a 32-bit bitmap.
 
 ## Testing & Quality
 
