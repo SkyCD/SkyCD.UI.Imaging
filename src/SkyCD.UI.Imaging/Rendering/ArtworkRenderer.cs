@@ -58,9 +58,7 @@ public static class ArtworkRenderer
 
     /// <summary>Rasterizes SVG artwork to a bitmap. The caller owns the stream and returned bitmap.</summary>
     public static Bitmap? RasterizeSvg(Stream stream, int width, int height) =>
-        SvgRasterizer.Render(stream, width, height, ImageFormat.Png) is { } encoded
-            ? BitmapLoader.TryLoadBytes(encoded)
-            : null;
+        BitmapLoader.TryLoadBytes(SvgRasterizer.Render(stream, width, height, ImageFormat.Png));
 
     /// <summary>
     /// Renders solid SVG shapes in viewBox coordinates and substitutes the supplied currentColor.
@@ -109,7 +107,7 @@ public static class ArtworkRenderer
         {
             var converted = convertRaster?.Invoke(encodedImage)
                 ?? ImageConvert.TryConvert(encodedImage, ImageFormat.Tiff, ImageFormat.Png);
-            return converted is not null ? BitmapLoader.TryLoadBytes(converted, pixelWidth) : null;
+            return BitmapLoader.TryLoadBytes(converted, pixelWidth);
         }
 
         try
