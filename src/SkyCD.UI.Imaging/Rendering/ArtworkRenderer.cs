@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -21,11 +20,11 @@ namespace SkyCD.Imaging;
 /// </summary>
 public static class ArtworkRenderer
 {
-    private static readonly ConcurrentDictionary<(string Source, string Name), Lazy<IImage>> Images = new();
+    private static readonly ImageCache<(string Source, string Name)> Images = new();
 
     /// <summary>Shares an image for a stable source and name. Include the variant in the name when it affects rendering.</summary>
     public static IImage GetOrLoad(string source, string name, Func<IImage> load) =>
-        Images.GetOrAdd((source, name), static (_, loader) => new(loader), load).Value;
+        Images.GetOrLoad((source, name), _ => load())!;
 
     /// <summary>Loads an SVG document from a stream. The caller owns the stream.</summary>
     public static IImage LoadSvg(Stream stream)
